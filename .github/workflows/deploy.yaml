@@ -91,6 +91,7 @@ jobs:
       - name: Test
         run: make test
       - name: Test (Deflake)
+        if: ${{ github.event_name != 'pull_request' }}
         run: make test-deflake
       - name: Coverage
         # Coverage numbers are only tracked for the default branch, and this
@@ -163,6 +164,7 @@ jobs:
       - name: Test
         run: make test
       - name: Test (Deflake)
+        if: ${{ github.event_name != 'pull_request' }}
         run: >-
           make GO_TEST_COUNT=5 test-deflake
       - name: Coverage
