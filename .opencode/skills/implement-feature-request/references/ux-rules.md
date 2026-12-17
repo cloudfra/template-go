@@ -4,13 +4,27 @@ Every user-visible change ships with proof it looks right and feels right.
 
 ## Screenshots and clips
 
-- Same viewport for every shot (1280×800 is a good default), same fixture
-  data, same light/dark mode — capture both if the UI supports both.
-- **Before**: build from `main`. **After**: build from the branch
-  (`make run`). Label them in the PR description.
-- Images live in the pull request description only. Attach them there;
-  never commit them to the branch, so history stays small and the diff
-  stays what a reviewer reads.
+- Capture the same view in three modes — phone (390×844), tablet
+  (834×1112), and desktop (1280×800) — with the same fixture data, and in
+  both light and dark mode if the UI supports both.
+
+- **Before**: build and run the code from `main`. **After**: build and run
+  the branch. Label them in the PR description. Prefer `go run ./cmd/<app>`
+  or `make build` plus executing the binary over `make run`: a page often
+  needs several binaries running at once, and `make run` only runs one.
+
+- Screenshots and captured video are committed to a dedicated media branch
+  kept separate from the code-change branch — e.g. `screenshots/pr-<n>` —
+  pushed to the same remote, and served to the pull request description
+  from there:
+
+  ```text
+  ![after, desktop](https://raw.githubusercontent.com/OWNER/REPO/screenshots/pr-42/after-desktop.png)
+  ```
+
+  The code branch never carries images, so its diff stays what a reviewer
+  reads; the media branch is cheap to rewrite as the shots are refreshed.
+
 - Anything that moves gets a short clip or GIF in addition to stills.
   Be generous about what counts as animation — an unneeded GIF costs
   nothing; guessing at a transition costs a review round.
@@ -41,14 +55,14 @@ ffmpeg -i clip.webm -vf "fps=15,scale=800:-1:flags=lanczos" anim.gif
 An icon should react to the pointer with a bit of personality that matches
 what the icon means:
 
-| Icon            | Hover motion                                   |
-| --------------- | ---------------------------------------------- |
-| trash / delete  | quick wiggle (tilt left-right)                 |
-| download        | small bounce downward, arrow "dips"            |
-| refresh         | one 360° spin                                  |
-| settings / gear | slow partial turn (~30°)                       |
-| search          | slight scale up, like leaning in               |
-| star / favorite | squash-and-stretch pop                         |
+| Icon            | Hover motion                                        |
+| --------------- | --------------------------------------------------- |
+| trash / delete  | swells a bit, then settles back to its normal shape |
+| download        | small bounce downward, arrow "dips"                 |
+| refresh         | one 360° spin                                       |
+| settings / gear | slow partial turn (~30°)                            |
+| search          | slight scale up, like leaning in                    |
+| star / favorite | squash-and-stretch pop                              |
 
 Rules of the road:
 
@@ -67,13 +81,12 @@ Rules of the road:
   transform: scale(1.15) rotate(-6deg);
 }
 
-@keyframes wiggle {
-  0%, 100% { transform: rotate(0deg); }
-  25%      { transform: rotate(-8deg); }
-  75%      { transform: rotate(8deg); }
+@keyframes swell {
+  0%, 100% { transform: scale(1); }
+  40%      { transform: scale(1.2); }
 }
 .icon-button:hover .trash svg {
-  animation: wiggle 300ms ease-in-out;
+  animation: swell 300ms ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

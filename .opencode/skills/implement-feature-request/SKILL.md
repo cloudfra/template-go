@@ -1,14 +1,14 @@
 ---
 name: Implement Feature Request
-description: Use when implementing a feature request or GitHub issue in a repo built from the cloudfra/template-go template — clarifying on the issue, working to the make gates, UI rules (screenshots for every UI change, playful icon hover animations, transitions on interactive objects), and asking/answering questions in issue and PR comments with gh.
+description: Use when implementing a feature request or GitHub issue — clarifying on the issue, working to the make gates, UI rules (screenshots for every UI change, playful icon hover animations, transitions on interactive objects), and asking/answering questions in issue and PR comments with gh.
 ---
 
 # Implement a Feature Request
 
-Applies to any repo built from [cloudfra/template-go](https://github.com/cloudfra/template-go)
-(`make`-based build system, GitHub Actions CI, `AGENTS.md` at the root). The
-repo's own `AGENTS.md` and `CONTRIBUTING.md` always win over this skill — read
-them first; every project from the template carries them.
+Applies to any project carrying this repo's template: `make`-based build
+system, GitHub Actions CI, `AGENTS.md` at the root. The repo's own
+`AGENTS.md` and `CONTRIBUTING.md` always win over this skill — read them
+first; every project carries them.
 
 ## 1. Read the request properly
 
@@ -34,7 +34,9 @@ Ask rather than assume whenever the request is ambiguous about:
 - **Acceptance criteria** — what exactly makes this done?
 - **Edge cases** and error behavior.
 - **UI scope** — which pages/views change, and what should it look like?
-- **Compatibility** — old clients, proto/API changes, migrations.
+- **Compatibility** — only a concern once the project ships v1.0: old
+  clients, proto/API changes, migrations. Before v1.0, change what needs
+  changing.
 - **Platforms** — the template cross-compiles many OS/arch; which matter here?
 
 State any assumptions you are still making in the same comment, so work is not
@@ -59,13 +61,13 @@ Read `references/ux-rules.md` before touching anything user-visible. The
 summary, expanded with CSS snippets and capture recipes there:
 
 - **Every UI change needs screenshots.** The same view from `main` and from
-  the branch, labeled before/after, in the pull request description — never
-  committed to the branch. Anything that moves (animation or transition) also
-  gets a short clip or GIF; a still cannot show timing. When unsure whether
-  something counts as animation, attach the GIF anyway.
+  the branch, labeled before/after, in phone, tablet, and desktop modes, in
+  the pull request description. Anything that moves (animation or transition)
+  also gets a short clip or GIF; a still cannot show timing. When unsure
+  whether something counts as animation, attach the GIF anyway.
 - **Icons get playful hover animations.** A little personality on hover —
   a wiggle, tilt, springy scale, a small bounce — chosen to match the icon's
-  meaning (trash wiggles, refresh spins, gear turns). Keep them short
+  meaning (trash swells, refresh spins, gear turns). Keep them short
   (~150–300 ms) and disable them under `prefers-reduced-motion`.
 - **Interactive objects transition.** Hover/focus/active states, enter/exit,
   expand/collapse, selection — animate the state change so the UI explains
@@ -74,8 +76,10 @@ summary, expanded with CSS snippets and capture recipes there:
 
 Capture with the repo's Playwright toolchain when it ships one (a project's
 `javascript.mk` downloads it into the toolchain cache); `scripts/screenshot.mjs`
-beside this skill is a starter helper. Save images under `/tmp/opencode/shots/`
-and attach them to the PR description; never commit them.
+beside this skill is a starter helper. Save screenshots and video to a
+dedicated media branch separate from the code-change branch (e.g.
+`screenshots/pr-<n>`), push it, and serve the images to the PR description
+from there — the code branch and its diff stay clean.
 
 ## 5. Open the pull request
 
@@ -83,7 +87,8 @@ The description must contain:
 
 - `Closes #<n>` (or the issue link).
 - What changed, in one short paragraph.
-- Before/after screenshots, and GIFs/clips for anything that moves.
+- Before/after screenshots in phone, tablet, and desktop modes, and
+  GIFs/clips for anything that moves, served from the media branch.
 - A test plan: which checks ran, with results; which did not.
 - The assumptions carried over from the issue comment.
 
@@ -106,8 +111,9 @@ The job does not end at `gh pr create`:
 
 - [ ] Questions asked on the issue; assumptions stated there.
 - [ ] `make presubmit` green — output reported, not just "ran it".
-- [ ] Before/after screenshots in the PR description; GIF for any motion.
+- [ ] Before/after screenshots — phone, tablet, desktop — in the PR
+      description, served from the media branch; GIF for any motion.
 - [ ] Icons animate playfully on hover; state changes transition;
       `prefers-reduced-motion` respected.
 - [ ] Questions asked and answered in PR comments; issue thread updated.
-- [ ] Patch coverage ≥80%; no images committed to the branch.
+- [ ] Patch coverage ≥80%; no images committed to the code branch.
