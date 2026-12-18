@@ -27,19 +27,18 @@
 #   * the whole .github/ directory (.github/workflows/deploy-*.yaml are preserved)
 #   * the whole scripts/template-go/ directory (the standard scripts, this one
 #     included)
-#   * every skill the template ships under .opencode/skills/, so template
-#     guidance reaches consumer repos and stays current. Each entry directly
-#     under that directory is one skill - a directory holding a SKILL.md, or
-#     a root .md file - and only the entries the template ships are replaced;
-#     a skill the project added itself is left alone.
+#   * the whole .opencode/ directory (the template's agent skills, so they
+#     reach consumer repos and stay current; managed exactly like .github/,
+#     so anything under it that the template does not ship - a project's own
+#     skill, for example - does not survive the sync)
 # with the upstream equivalents. Files upstream no longer ships are deleted,
 # files it now ships are added, and shared files are overwritten.
 #
-# Nothing is deleted inside those directories beyond the replacement it
-# already makes. A project customizes what lives in there, so a file that
-# stops shipping upstream is removed by name in RETIRED below instead: when
-# the template retires a workflow or a skill, its paths get listed here so
-# every consumer drops it and the sync says which file went away.
+# Nothing is deleted inside those directories beyond the wholesale
+# replacement. A project customizes what lives in there, so a file that stops
+# shipping upstream is removed by name in RETIRED below instead: when the
+# template retires a workflow or a skill, its paths get listed here so every
+# consumer drops it and the sync says which file went away.
 #
 # That includes .github/workflows/create-release.yaml, the tag-triggered
 # release pipeline. Its release files are globs (build/release/*-linux_amd64
@@ -80,11 +79,6 @@ SCRIPT_SOURCE_REF="main"
 STANDARD_DIR="scripts/template-go"
 # Everything directly under here (outside STANDARD_DIR) is customizable.
 SEED_DIR="scripts"
-# Where OpenCode discovers project skills and where the template ships its
-# own. Each entry directly under here is one skill - a directory holding a
-# SKILL.md, or a root .md file - and the sync replaces only the ones the
-# template ships, leaving the project's own skills alone.
-SKILLS_DIR=".opencode/skills"
 # Root files that are seeded like SEED_DIR rather than replaced like the
 # other managed files: a project is expected to customize them, so the sync
 # only copies them in when missing.
@@ -97,10 +91,10 @@ MANAGED_ROOT_FILES=("codecov.yml")
 
 # Files the template has retired, deleted from the target by name. Listed one
 # by one rather than worked out from the replaced directories: a project
-# customizes what lives inside .github/, scripts/template-go/ and
-# .opencode/skills/, so the sync removes nothing in there beyond the
-# replacement it already makes. Add the paths of a workflow, a skill (and any
-# file that existed only for it) when the template stops shipping it.
+# customizes what lives inside .github/, scripts/template-go/ and .opencode/,
+# so the sync removes nothing in there beyond the replacement it already
+# makes. Add the paths of a workflow, a skill (and any file that existed only
+# for it) when the template stops shipping it.
 RETIRED=(
   ".github/dependency-update-pr-body.md"
   ".github/template-sync-pr-body.md"
@@ -116,11 +110,10 @@ usage() {
 Usage: $0 [options]
 
 Sync template-managed files (Makefile_*.mk, root tool configs like
-.golangci.yml and codecov.yml, .github/, scripts/template-go/, and the
-template's skills under .opencode/skills/) from upstream template-go into the
-target project. This is a hard replace and is safe to re-run.
-.github/workflows/deploy-*.yaml are preserved, skills the template does not
-ship are left alone, and the other files directly under scripts/ (e.g.
+.golangci.yml and codecov.yml, .github/, scripts/template-go/ and
+.opencode/) from upstream template-go into the target project. This is a
+hard replace and is safe to re-run. .github/workflows/deploy-*.yaml are
+preserved, and the other files directly under scripts/ (e.g.
 scripts/prepare-ci.sh, scripts/Initialize-CI.ps1), AGENTS.md,
 .codespellignore, .gitignore and the boilerplate docs (CODE_OF_CONDUCT,
 CONTRIBUTING and SECURITY) are added only when missing and never
@@ -298,22 +291,6 @@ list_preserved_files() {
   fi
 }
 
-# list_skill_units ROOT prints the skills shipped under ROOT in SKILLS_DIR, as
-# paths relative to ROOT: every directory directly under SKILLS_DIR that holds
-# a SKILL.md, plus every .md file sitting directly in SKILLS_DIR - the two
-# forms OpenCode discovers at the top of a skill source.
-list_skill_units() {
-  local root="$1" d
-  [[ -d "$root/$SKILLS_DIR" ]] || return 0
-  (
-    cd "$root"
-    find "$SKILLS_DIR" -maxdepth 1 -mindepth 1 -type f -name '*.md' | LC_ALL=C sort
-    find "$SKILLS_DIR" -maxdepth 1 -mindepth 1 -type d | LC_ALL=C sort | while IFS= read -r d; do
-      [[ -f "$d/SKILL.md" ]] && printf '%s\n' "$d"
-    done
-  )
-}
-
 declare -A T_SET=() S_SET=()
 TARGET_FILES=()
 SOURCE_FILES=()
@@ -342,10 +319,10 @@ S_HAS_STANDARD=0
 [[ -d "$TARGET/$STANDARD_DIR" ]] && T_HAS_STANDARD=1
 [[ -d "$SOURCE/$STANDARD_DIR" ]] && S_HAS_STANDARD=1
 
-T_HAS_SKILLS=0
-S_HAS_SKILLS=0
-[[ -d "$TARGET/$SKILLS_DIR" ]] && T_HAS_SKILLS=1
-[[ -d "$SOURCE/$SKILLS_DIR" ]] && S_HAS_SKILLS=1
+T_HAS_OPENCODE=0
+S_HAS_OPENCODE=0
+[[ -d "$TARGET/.opencode" ]] && T_HAS_OPENCODE=1
+[[ -d "$SOURCE/.opencode" ]] && S_HAS_OPENCODE=1
 
 # --- compute the plan -------------------------------------------------------
 
@@ -356,9 +333,6 @@ SEED=()
 KEEP=()
 PRESERVE=()
 LEGACY=()
-SKILLS=()
-PROJECT_SKILLS=()
-declare -A S_SKILL_SET=()
 
 # Seed files are per-project customization points, so they are treated
 # differently from everything above: copied in only when the target has no
@@ -391,27 +365,6 @@ if (( T_HAS_GITHUB )); then
     [[ -n "$f" ]] || continue
     PRESERVE+=("$f")
   done < <(list_preserved_files "$TARGET")
-fi
-
-# The template's own skills are replaced wholesale (so its guidance reaches
-# consumers and stays current); skills the project added itself - top-level
-# entries in SKILLS_DIR the template does not ship - survive untouched, and
-# are printed for the same reason keep and preserve are: the caller sees that
-# the sync left their own skills alone.
-if (( S_HAS_SKILLS )); then
-  while IFS= read -r d; do
-    [[ -n "$d" ]] || continue
-    SKILLS+=("$d")
-    S_SKILL_SET["$d"]=1
-  done < <(list_skill_units "$SOURCE")
-fi
-if (( T_HAS_SKILLS )); then
-  while IFS= read -r d; do
-    [[ -n "$d" ]] || continue
-    if [[ -z "${S_SKILL_SET["$d"]:-}" ]]; then
-      PROJECT_SKILLS+=("$d")
-    fi
-  done < <(list_skill_units "$TARGET")
 fi
 
 for f in "${TARGET_FILES[@]}"; do
@@ -455,10 +408,9 @@ act() {
       ;;
     replace)
       # Whole-directory replacement (used for .github/, scripts/template-go/
-      # and each skill the template ships under .opencode/skills/). Removing
-      # before copying gives every file a new inode, which is what lets this
-      # script replace its own running copy: bash keeps reading the old, now
-      # unlinked, file.
+      # and .opencode/). Removing before copying gives every file a new
+      # inode, which is what lets this script replace its own running copy:
+      # bash keeps reading the old, now unlinked, file.
       rm -rf -- "${TARGET:?}/$label"
       mkdir -p -- "$(dirname "$TARGET/$label")"
       cp -a -- "$SOURCE/$label" "$TARGET/$label"
@@ -519,12 +471,6 @@ done
 for f in ${KEEP[@]+"${KEEP[@]}"}; do
   act keep "$f"
 done
-for d in ${SKILLS[@]+"${SKILLS[@]}"}; do
-  act replace "$d"
-done
-for d in ${PROJECT_SKILLS[@]+"${PROJECT_SKILLS[@]}"}; do
-  act keep "$d"
-done
 delete_retired_files
 if (( S_HAS_STANDARD )); then
   act replace "$STANDARD_DIR"
@@ -538,6 +484,11 @@ elif (( T_HAS_GITHUB )); then
   act delete ".github"
 fi
 restore_preserved
+if (( S_HAS_OPENCODE )); then
+  act replace ".opencode"
+elif (( T_HAS_OPENCODE )); then
+  act delete ".opencode"
+fi
 echo
 
 echo "Done."
