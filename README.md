@@ -165,6 +165,20 @@ files:
 make CODESIGN_CERT=/path/to/cert.pem CODESIGN_KEY=/path/to/key.pem release-binaries
 ```
 
+## Verifying a release
+
+Every release has a `SHA256SUMS` file for its binaries. In a public repository
+the binaries, `SHA256SUMS` and `release.tar.gz` also carry a build provenance
+attestation, which shows that this repository's workflow built them:
+
+```bash
+sha256sum --check --ignore-missing SHA256SUMS
+gh attestation verify <file> --repo cloudfra/template-go
+```
+
+GitHub stores attestations for private repositories only on Enterprise Cloud,
+so `create-release.yaml` skips that step there.
+
 ## Temporary release builds
 
 `.github/workflows/create-temp-release.yaml` ("Create Temporary Release")

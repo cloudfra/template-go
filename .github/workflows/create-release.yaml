@@ -35,6 +35,8 @@ jobs:
     permissions:
       contents: write
       packages: write
+      id-token: write
+      attestations: write
     timeout-minutes: 60
     steps:
       - name: Fix mod cache permissions
@@ -76,6 +78,19 @@ jobs:
         run: make all -j"$(nproc)"
       - name: Release Package
         run: make build/packages/release.tar.gz
+      - name: Checksums
+        # After the package, which packs every file in build/release/.
+        run: make build/release/SHA256SUMS
+      - name: Attest Build Provenance
+        # https://github.com/actions/attest
+        # A private repository can only store attestations on GitHub Enterprise
+        # Cloud; on any other plan this step would stop the release.
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            build/packages/release.tar.gz
+            build/release/*
       - name: Create Release
         # https://github.com/softprops/action-gh-release
         # The globs pick up every app in ALL_APPS, so the list needs no
@@ -88,6 +103,7 @@ jobs:
           files: |
             LICENSE
             build/packages/release.tar.gz
+            build/release/SHA256SUMS
             build/release/*-darwin_arm64
             build/release/*-linux_amd64
             build/release/*-linux_arm64
