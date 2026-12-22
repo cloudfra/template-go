@@ -45,13 +45,19 @@ jobs:
       - name: Checkout code
         # https://github.com/actions/checkout
         uses: actions/checkout@v7
-      - name: Configure Toolchain Cache
-        # The same runner tool directory as deploy.yaml, so the release
-        # reuses the toolchain CI already installed. See TOOLCHAIN_CACHE in
-        # Makefile_core.mk.
+      - name: Use Empty Caches
+        # Pull requests build on the same runners and can write to the shared
+        # toolchain, module and build caches, so a release fills its own. The
+        # runner empties RUNNER_TEMP around every job. Go itself still comes
+        # from the shared tool directory.
         run: |
-          echo "TOOLCHAIN_CACHE=$RUNNER_TOOL_CACHE/toolchain" \
-            >> "$GITHUB_ENV"
+          {
+            echo "TOOLCHAIN_CACHE=$RUNNER_TEMP/toolchain"
+            echo "GOMODCACHE=$RUNNER_TEMP/go-mod"
+            echo "GOCACHE=$RUNNER_TEMP/go-build"
+            # The runner cannot delete a read-only module cache.
+            echo "GOFLAGS=-modcacherw"
+          } >> "$GITHUB_ENV"
       - name: Setup Go
         # https://github.com/actions/setup-go
         uses: actions/setup-go@v7
