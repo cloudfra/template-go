@@ -54,7 +54,7 @@ jobs:
           chmod -R u+w "$GITHUB_WORKSPACE/build/toolchain" 2>/dev/null || true
       - name: Checkout code
         # https://github.com/actions/checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Configure Toolchain Cache
         # Install toolchain releases into the runner's persistent tool
         # directory instead of build/, so they survive checkout's
@@ -67,7 +67,7 @@ jobs:
             >> "$GITHUB_ENV"
       - name: Setup Go
         # https://github.com/actions/setup-go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
         with:
           go-version: stable
           cache: false
@@ -102,7 +102,7 @@ jobs:
       - name: Push Code Coverage
         # https://github.com/codecov/codecov-action
         if: ${{ github.event_name != 'pull_request' }}
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5  # v7.1.1
         with:
           name: codecov-umbrella
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -116,7 +116,7 @@ jobs:
         run: make benchmark.html
       - name: Publish Benchmark (7 Days)
         if: ${{ github.event_name != 'pull_request' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         continue-on-error: true
         with:
           name: benchmark-linux.html
@@ -135,7 +135,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Configure Toolchain Cache
         # Same as the Linux job. make treats the colon in a C:\ path as a
         # rule separator, so the path is converted to MSYS form (/c/...).
@@ -144,7 +144,7 @@ jobs:
           cache="$(cygpath -u "$RUNNER_TOOL_CACHE")/toolchain"
           echo "TOOLCHAIN_CACHE=$cache" >> "$GITHUB_ENV"
       - name: Setup Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
         with:
           go-version: stable
           cache: false
@@ -178,7 +178,7 @@ jobs:
         run: make benchmark.html
       - name: Publish Benchmark (7 Days)
         if: ${{ github.event_name != 'pull_request' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         continue-on-error: true
         with:
           name: benchmark-windows.html
