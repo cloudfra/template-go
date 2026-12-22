@@ -28,7 +28,12 @@ boilerplate and start with working infrastructure on day one.
 - **Terraform deployment** — infrastructure-as-code under `install/terraform`
   for provisioning test and production environments.
 - **CI included** — GitHub Actions workflow (`.github/workflows/deploy.yaml`)
-  that builds, lints, and tests on every push and pull request.
+  that builds, lints, and tests on every push and pull request, a release
+  workflow (`.github/workflows/create-release.yaml`) that publishes the
+  binaries and container images when a `v*` tag is pushed, and an on-demand
+  one (`.github/workflows/create-temp-release.yaml`) that builds a short-lived
+  release package from a `/create-temp-release` comment on a pull request
+  (see [Temporary release builds](#temporary-release-builds)).
 - **Enforced linting** — `make lint` runs gofmt, gofumpt, golangci-lint,
   revive, hadolint, actionlint, govulncheck, tflint/terraform fmt, and
   trivy config (Terraform misconfiguration scanning), downloading its own
@@ -44,6 +49,25 @@ make -j$(nproc)
 # Build and run the exampleapp binary for your current platform
 make run
 ```
+
+### Starting a new project
+
+In a repo created from this template, `scripts/template-go/init-project.sh`
+replaces the template's placeholders: it sets the Go module path from the
+`origin` remote, renames `cmd/exampleapp` (and `internal/exampleapp`,
+`proto/exampleapp.proto`) to your binary name, and updates the Makefile,
+Dockerfiles and docs to match. It finishes by running `make lint`, which
+also fixes the formatting. It prompts for anything it can't infer, such as
+the project description, and shows the settings for a final check before
+changing anything:
+
+```bash
+scripts/template-go/init-project.sh
+# or non-interactively
+scripts/template-go/init-project.sh --no-confirm --app mytool --description "Does things."
+```
+
+Pass `--dry-run` to list the files it would change without touching anything.
 
 ## Project layout
 
@@ -63,13 +87,12 @@ package; the build system picks it up automatically.
 | Target                             | Description                                                                                                    |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `make` / `make all`                | Build binaries for every supported platform                                                                    |
-| `make run`                         | Build and run the exampleapp binary                                                                               |
+| `make run`                         | Build and run the exampleapp binary                                                                            |
 | `make test`                        | Run the unit test suite                                                                                        |
 | `make bench`                       | Run benchmarks                                                                                                 |
 | `make test-deflake`                | Re-run tests to catch flakes                                                                                   |
 | `make lint`                        | Run the full lint suite (see Features)                                                                         |
 | `make protos`                      | Generate code from `.proto` definitions                                                                        |
-| `make projecttools`                | Fetch the extra tools this project declares (see Project-specific tools)                                       |
 | `make docker-images`               | Build a quick single-arch (`linux/amd64`) Docker image per app, tagged locally                                 |
 | `make scan-images`                 | Build a local single-arch image per app and scan it with trivy, failing on HIGH/CRITICAL vulnerabilities       |
 | `make images`                      | Build every supported Linux/Windows platform and merge them into one multi-arch manifest per app               |
@@ -78,7 +101,8 @@ package; the build system picks it up automatically.
 | `make windows-binaries`            | Build Windows binaries only                                                                                    |
 | `make presubmit`                   | Run the full suite of checks used in CI (tools, lint, build, test-deflake)                                     |
 | `make clean`                       | Remove build outputs                                                                                           |
-| `make deps`                        | Install / upgrade Go module dependencies                                                                       |
+| `make deps`                        | Download the Go module dependencies pinned in `go.mod`                                                         |
+| `make upgrade-deps`                | Upgrade Go module dependencies to their latest releases                                                        |
 
 ## Testing
 
@@ -86,77 +110,6 @@ package; the build system picks it up automatically.
 make test
 make bench
 ```
-
-## Project-specific tools
-
-The toolchain the template downloads covers Go, protobuf, Terraform and the
-linters. When a build, test or benchmark needs a tool on top of that — a
-codec, an emulator, a code generator — the project declares it in its own
-`Makefile`, above the `include Makefile_build.mk` line. The download is
-picked for the machine doing the build with `HOST_OS`, `HOST_ARCH` and
-`$(EXE)` from `Makefile_core.mk`, the same conditionals
-`Makefile_toolchain.mk` uses for its own tools:
-
-```make
-# GPL builds: a project has to accept ffmpeg's license before its CI
-# downloads one. BtbN publishes linux and Windows builds, pinned against
-# its "latest" tag so the version stays downloadable; its dated autobuild
-# tags get pruned.
-FFMPEG_VERSION = 8.1
-FFMPEG_STATIC_VERSION = b6.1.1
-PROJECT_TOOLS = build/toolchain/bin/ffmpeg$(EXE)
-
-ifeq ($(HOST_OS),windows)
-FFMPEG_PACKAGE = https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n$(FFMPEG_VERSION)-latest-win$(if $(filter arm64,$(HOST_ARCH)),arm64,64)-gpl-$(FFMPEG_VERSION).zip
-PROJECT_ARCHIVES = build/archives/ffmpeg.zip
-
-build/archives/ffmpeg.zip:
-	$(call download_archive,$(FFMPEG_PACKAGE),$@)
-
-build/toolchain/bin/ffmpeg$(EXE): build/archives/ffmpeg.zip
-	$(call install_tool,$<,$@,ffmpeg$(EXE),1)
-else ifeq ($(HOST_OS),darwin)
-# BtbN builds no macOS ffmpeg, so the macOS leg comes from a provider that
-# ships a bare executable per architecture
-FFMPEG_PACKAGE = https://github.com/eugeneware/ffmpeg-static/releases/download/$(FFMPEG_STATIC_VERSION)/ffmpeg-darwin-$(if $(filter arm64,$(HOST_ARCH)),arm,x)64
-
-build/toolchain/bin/ffmpeg$(EXE):
-	$(call install_binary,$(FFMPEG_PACKAGE),$@)
-else
-FFMPEG_PACKAGE = https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n$(FFMPEG_VERSION)-latest-linux$(if $(filter arm arm64,$(HOST_ARCH)),arm64,64)-gpl-$(FFMPEG_VERSION).tar.xz
-PROJECT_ARCHIVES = build/archives/ffmpeg.tar.xz
-
-build/archives/ffmpeg.tar.xz:
-	$(call download_archive,$(FFMPEG_PACKAGE),$@)
-
-build/toolchain/bin/ffmpeg$(EXE): build/archives/ffmpeg.tar.xz
-	$(call install_tool,$<,$@,bin/ffmpeg,1)
-endif
-```
-
-`Makefile_core.mk` reports every Windows host as amd64, so a Windows on Arm
-build asks for the winarm64 asset with `make HOST_ARCH=arm64`.
-
-Both lists are empty in the template, so a project that needs nothing is
-unaffected. Declaring them is all the wiring needed:
-
-- `make tools`, `make assets` and `make projecttools` fetch the tools;
-  `make test`, `make test-deflake` and `make bench` wait for them.
-- They land in `build/toolchain/bin`, which is already on `PATH`, so a test
-  finds one by name (`exec.Command("ffmpeg", ...)`) with no extra plumbing.
-- `make clean` removes them.
-
-`download_archive`, `install_binary` and `install_tool` in
-`Makefile_projecttools.mk` cover the usual shapes — a release archive (`.zip`,
-`.tar.gz`, `.tgz`, `.tar.xz`, `.tar.bz2`, `.tar`) or a bare executable. A tool
-that needs something cleverer just gets a plain recipe: fetching ffmpeg with a
-command from the project's own repo is what lets it pick the build for the
-platform, verify a checksum and accept a license.
-
-Keep the version in a `*_VERSION` variable and the URL in `*_PACKAGE`:
-`scripts/template-go/update-project.sh` scans every `Makefile_*.mk` for those
-and moves them to the newest release, the same way this repo's own pins are
-kept current.
 
 ## Simulating CI locally
 
@@ -172,14 +125,9 @@ gh act pull_request -W .github/workflows/reviewdog.yaml --secret GITHUB_TOKEN=$(
 
 **Known limitations, both confirmed by hand:**
 
-- `deploy.yaml` (the main build/lint/test/release pipeline) currently fails
-  to parse under `act`: its schema validator doesn't yet recognize the
-  `code-quality` permission scope (the same very-new GitHub Actions feature
-  `make lint-yaml` already has to `-ignore` for `actionlint`), and that one
-  unknown property cascades into spurious "Unknown Property" errors for the
-  rest of the job. It also targets `runs-on: [self-hosted, ...]` runners,
-  which `act` can't resolve without an explicit `-P <label>=<image>`
-  mapping even once the schema issue is fixed.
+- `deploy.yaml` (the main build/lint/test pipeline) targets
+  `runs-on: [self-hosted, ...]` runners, which `act` can't resolve without
+  an explicit `-P <label>=<image>` mapping.
 - `reviewdog.yaml` parses and its jobs really execute (pulls the real
   action code, runs it in Docker) - but steps that call back to the GitHub
   API, like reviewdog posting check results, need a real `GITHUB_TOKEN`
@@ -216,6 +164,50 @@ files:
 ```bash
 make CODESIGN_CERT=/path/to/cert.pem CODESIGN_KEY=/path/to/key.pem release-binaries
 ```
+
+## Temporary release builds
+
+`.github/workflows/create-temp-release.yaml` ("Create Temporary Release")
+builds the release package without publishing anything, so a change can be
+handed to a tester or a customer before it is merged and tagged. Comment
+`/create-temp-release` on a pull request, or start it manually from the
+Actions tab with "Run workflow":
+
+```bash
+gh pr comment <pr> --body '/create-temp-release'
+```
+
+The job builds `build/packages/release.tar.gz` — the same target
+`make release-binaries` fills, so the binaries inside are code-signed where
+the platform supports it — and uploads it as the `release.tar.gz` artifact,
+kept for 1 day and stored as the tarball itself rather than re-packed:
+
+```bash
+tar -xzf release.tar.gz
+```
+
+Only `linux/amd64` and `windows/amd64` are built: the workflow's `MAKEFLAGS`
+clears `NICHE_PLATFORMS` and narrows `LINUX_PLATFORMS`,
+`WINDOWS_PLATFORMS` and `RELEASE_PLATFORMS` to those two, which is what fits
+the job's 30-minute timeout on a plain `self-hosted` Linux runner (the
+`large` labels are reserved for `deploy.yaml` and `create-release.yaml`).
+
+What it does *not* do is publish: nothing is attached to a GitHub release and
+no container images are pushed, unlike the tag-triggered
+`create-release.yaml`. Two things about the comment trigger are worth knowing
+before relying on the artifact:
+
+- The code it builds is the pull request that asked for it - the checkout
+  step resolves `refs/pull/<n>/head` for the commented pull request, not the
+  branch it was commented on. The *workflow run* is still resolved against
+  the default branch, so an edit to `create-temp-release.yaml` itself only
+  takes effect for comment triggers once it is merged to `main`.
+- The trigger is a substring match on a newly created comment, so a comment
+  quoting `/create-temp-release` in review discussion starts a run too. Since
+  that run compiles the pull request's code on a self-hosted runner, the job
+  only proceeds for a commenter whose `author_association` is `OWNER` or
+  `MEMBER` - a member of the organization that owns the repo. An outside
+  collaborator's command comment is ignored.
 
 ## Deployment
 

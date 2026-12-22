@@ -24,13 +24,11 @@
 #      required_version constraint aligned with TERRAFORM_VERSION
 #   4. re-vendor third_party/ from the upstream archives the makefiles fetch
 #   5. move the Go modules to their latest releases through the repo's own
-#      `make deps` target, then verify the checksums
+#      `make upgrade-deps` target, then verify the checksums
 #
 # Step 2 only touches pins that hold a concrete version; a pin set to `latest`
 # is left alone. Every tool is pinned, so builds are reproducible and an
-# installed tool is only replaced when its pin moves. The exception is
-# gocover-cobertura, whose upstream has no tagged release: it is pinned to a
-# pseudo-version and has to be bumped by hand.
+# installed tool is only replaced when its pin moves.
 #
 # ANDROID_NDK_VERSION resolves from the android/ndk GitHub releases, whose tags
 # are the download-suffix the makefile builds its URL from (r28c, r29, r30).
@@ -66,7 +64,7 @@ Usage: $0 [options]
 
 Update the checkout to the newest template-go release, bump the pinned tool
 versions in Makefile_toolchain.mk, and move the Go modules to their latest
-releases with the repo's own "make deps" target. Changes are left
+releases with the repo's own "make upgrade-deps" target. Changes are left
 uncommitted for review.
 
 Options:
@@ -332,7 +330,6 @@ sync_template() {
 PIN_SOURCES=(
   "ACTIONLINT:goproxy:github.com/rhysd/actionlint"
   "DOCKERCOMPOSE:github:docker/compose"
-  "GOCOVER_COBERTURA:skip"
   "GOFUMPT:goproxy:mvdan.cc/gofumpt"
   "GOLANGCI_LINT:goproxy:github.com/golangci/golangci-lint/v2"
   "REVIVE:goproxy:github.com/mgechev/revive"
@@ -665,14 +662,15 @@ bump_terraform() {
 
 # --- step 5: re-vendor third_party ------------------------------------------
 
-# The vendored proto trees are produced by make targets that unzip upstream
-# archives. The archives are cached under build/archives, so they are removed
-# first to force a fresh download rather than re-vendoring a stale copy.
+# The vendored proto trees are produced by make targets that download and
+# unzip upstream archives (googleapis and grpc-gateway from their master
+# branches, protoc's includes from PROTOC_VERSION). Those targets have no
+# prerequisites, so a build keeps the checked-in trees; deleting a target's
+# LICENSE file is what makes make vendor it again.
 VENDOR_TARGETS=(
   "third_party/google_protobuf/include/google/LICENSE"
   "third_party/grpc_gateway/include/protoc-gen-openapiv2/LICENSE"
 )
-VENDOR_ARCHIVES=(protoc.zip googleapis.zip grpc-gateway.zip)
 
 refresh_vendored() {
   echo
@@ -697,9 +695,8 @@ refresh_vendored() {
     return 0
   fi
 
-  local archive
-  for archive in "${VENDOR_ARCHIVES[@]}"; do
-    rm -f "$TARGET/build/archives/$archive"
+  for t in "${targets[@]}"; do
+    rm -f "$TARGET/$t"
   done
   if ! make -C "$TARGET" "${targets[@]}"; then
     echo "  error: re-vendor failed" >&2
@@ -715,10 +712,10 @@ refresh_vendored() {
 
 # --- step 6: move the Go modules to their latest releases -------------------
 
-# The bump is delegated to the repo's own "make deps" target (go get -u
+# The bump is delegated to the repo's own "make upgrade-deps" target (go get -u
 # ./... + go mod tidy + go mod download) so a scheduled run moves Go modules
-# exactly the way a local "make deps" does. "go mod verify" runs afterwards
-# because the deps target checks nothing about the downloaded checksums.
+# exactly the way a local "make upgrade-deps" does. "go mod verify" runs
+# afterwards because that target checks nothing about the downloaded checksums.
 update_go() {
   echo
   echo "== go.mod =="
@@ -731,12 +728,12 @@ update_go() {
     return 0
   fi
   if [[ "$DRY_RUN" == true ]]; then
-    echo "  would run: make deps && go mod verify"
+    echo "  would run: make upgrade-deps && go mod verify"
     return 0
   fi
   if ! (
     cd "$TARGET" &&
-      make deps &&
+      make upgrade-deps &&
       go mod verify
   ); then
     echo "  error: go module update failed" >&2
