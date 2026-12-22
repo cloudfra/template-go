@@ -102,7 +102,7 @@ ALL_PLATFORMS = $(LINUX_PLATFORMS) $(WINDOWS_PLATFORMS) $(NICHE_PLATFORMS)
 
 MAIN_BINARIES = $(foreach app,$(ALL_APPS),$(foreach platform,$(MAIN_PLATFORMS),build/bin/$(platform)/$(app)$(if $(findstring windows,$(platform)),.exe,)))
 WINDOWS_BINARIES = $(foreach app,$(ALL_APPS),$(foreach platform,$(WINDOWS_PLATFORMS),build/bin/$(platform)/$(app)$(if $(findstring windows,$(platform)),.exe,)))
-WASM_ASSETS = $(foreach app,$(ALL_APPS),build/bin/js/wasm/$(app).html)
+WASM_ASSETS = $(if $(filter js/wasm,$(ALL_PLATFORMS)),$(foreach app,$(ALL_APPS),build/bin/js/wasm/$(app).html))
 ALL_BINARIES = $(foreach app,$(ALL_APPS),$(foreach platform,$(ALL_PLATFORMS),build/bin/$(platform)/$(app)$(if $(findstring windows,$(platform)),.exe,))) $(WASM_ASSETS)
 
 CODESIGN_CERT ?= build/certs/codesign.crt
