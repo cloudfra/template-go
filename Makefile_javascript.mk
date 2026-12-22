@@ -16,10 +16,14 @@ include Makefile_core.mk
 
 # JavaScript tests, benchmarks and the headless browsers they can run in.
 #
-# Node.js and npm are expected to be installed; everything else is fetched
-# into build/toolchain, like the rest of the toolchain, and nothing is
-# installed beside the sources (no package.json or node_modules in the
-# project tree).
+# Node.js and npm are expected to be installed, like the Go toolchain is;
+# everything else is fetched into the toolchain cache (see TOOLCHAIN_CACHE in
+# Makefile_core.mk) under a directory keyed by host and Playwright version,
+# like every other pinned tool. Nothing is installed beside the sources: no
+# package.json or node_modules in the project tree, so a template sync of
+# this file can never leave a stale lockfile behind.
+#
+# Makefile_build.mk includes this file, so a project does not.
 #
 # Everything here is inert while JAVASCRIPT_DIR is empty, which is the
 # template default: no JavaScript targets run, and `make test` stays exactly
@@ -36,11 +40,19 @@ include Makefile_core.mk
 #                      relative to the repository root. Leave it empty when
 #                      the pages come from somewhere else.
 #
-# Setting JAVASCRIPT_DIR also adds test-js to TEST_TARGETS, so it runs as
-# part of `make test`.
+# Scripts read the server path from the JAVASCRIPT_SERVER environment
+# variable, and anything a project wants to pass of its own goes in
+# JAVASCRIPT_EXTRA_ENV, so nothing project-specific belongs in this file.
+#
+# Setting JAVASCRIPT_DIR also makes test-js a prerequisite of test, so it runs
+# as part of `make test`. test-browser is deliberately not: it downloads
+# browsers, which `make test` shouldn't need.
 #
 # This file is template-managed: a template sync replaces it wholesale, so
-# project settings belong in the Makefile, not here.
+# project settings belong in the Makefile, not here. PLAYWRIGHT_VERSION is a
+# pin like the toolchain pins, bumped by scripts/template-go/update-project.sh
+# along with the rest; `make tools-js` (the JavaScript equivalent of
+# `make tools`) installs what a bumped pin names.
 
 # What is run within JAVASCRIPT_DIR. Node globs the patterns it is given, so
 # these are relative to JAVASCRIPT_DIR, not the repository root.
@@ -64,7 +76,10 @@ NODE ?= node
 NPM ?= npm
 
 # https://github.com/microsoft/playwright/releases
-PLAYWRIGHT_VERSION ?= 1.64.0
+# Assigned with ?= like every other knob here, so a project can hold its own
+# Playwright release; update-project.sh rewrites the value of a ?= pin without
+# changing the operator.
+PLAYWRIGHT_VERSION ?= 1.66.0
 
 # The browsers to install and test in: chromium, firefox and/or webkit.
 # Chromium and Firefox run on a plain Linux install. WebKit needs system
@@ -74,11 +89,17 @@ HEADLESS_BROWSERS ?= chromium firefox
 # The one a benchmark or a look at a page uses.
 BROWSER ?= $(firstword $(HEADLESS_BROWSERS))
 
-NODE_TOOLCHAIN_DIR = $(TOOLCHAIN_DIR)/node
-BROWSERS_DIR = $(TOOLCHAIN_DIR)/browsers
+# Playwright and its browsers go in the toolchain cache, in a directory keyed
+# by host and version like every other pinned tool (see tool_dir in
+# Makefile_core.mk), so a runner installs a Playwright release once and
+# `make clean-cache` empties it along with the rest. These paths stay absolute:
+# TOOLCHAIN_CACHE can point outside the repository, and CI does point there.
+PLAYWRIGHT_DIR = $(call tool_dir,playwright,$(PLAYWRIGHT_VERSION))
+NODE_TOOLCHAIN_DIR = $(PLAYWRIGHT_DIR)/node
+BROWSERS_DIR = $(PLAYWRIGHT_DIR)/browsers
 
-PLAYWRIGHT = build/toolchain/node/node_modules/playwright/package.json
-BROWSER_TOOLCHAIN = $(foreach browser,$(HEADLESS_BROWSERS),build/toolchain/browsers/$(browser).installed)
+PLAYWRIGHT = $(NODE_TOOLCHAIN_DIR)/node_modules/playwright/package.json
+BROWSER_TOOLCHAIN = $(foreach browser,$(HEADLESS_BROWSERS),$(BROWSERS_DIR)/$(browser).installed)
 JAVASCRIPT_TOOLCHAIN = $(PLAYWRIGHT) $(BROWSER_TOOLCHAIN)
 
 # Lets a script require('playwright') from the toolchain and find the
@@ -97,18 +118,27 @@ test-js benchmark-js test-browser benchmark-browser browse tools-js browsers jav
 
 else
 
-TEST_TARGETS += test-js
+# Adding the prerequisite rather than appending to TEST_TARGETS: this file is
+# read before Makefile_build.mk defines that list.
+test: test-js
 
+# npm installs into a scratch directory that is renamed into place, so a job
+# sharing the cache never sees a partial node_modules (the pattern the tool
+# installs in Makefile_core.mk and Makefile_toolchain.mk use). Playwright
+# locks the browsers directory while it installs, so the browser rules need no
+# such guard.
 $(PLAYWRIGHT):
-	mkdir -p "$(NODE_TOOLCHAIN_DIR)"
-	$(NPM) install --prefix "$(NODE_TOOLCHAIN_DIR)" --no-save --no-audit --no-fund playwright@$(PLAYWRIGHT_VERSION)
-	touch "$(REPOSITORY_ROOT)/$@"
+	tmp="$(NODE_TOOLCHAIN_DIR).$$$$.d" && rm -rf "$$tmp" && mkdir -p "$$tmp" && \
+	$(NPM) install --prefix "$$tmp" --no-save --no-audit --no-fund playwright@$(PLAYWRIGHT_VERSION) && \
+	{ [ -d "$(NODE_TOOLCHAIN_DIR)" ] || mv "$$tmp" "$(NODE_TOOLCHAIN_DIR)"; }; \
+	status=$$?; rm -rf "$$tmp"; exit $$status
+	touch "$@"
 
 # Headless Chromium is its own, smaller download.
-build/toolchain/browsers/%.installed: $(PLAYWRIGHT)
+$(BROWSERS_DIR)/%.installed: $(PLAYWRIGHT)
 	mkdir -p "$(dir $@)"
 	PLAYWRIGHT_BROWSERS_PATH="$(BROWSERS_DIR)" "$(NODE_TOOLCHAIN_DIR)/node_modules/.bin/playwright$(EXE)" install $(patsubst chromium,chromium-headless-shell,$*)
-	touch "$(REPOSITORY_ROOT)/$@"
+	touch "$@"
 
 tools-js: $(JAVASCRIPT_TOOLCHAIN)
 browsers: $(BROWSER_TOOLCHAIN)
@@ -117,7 +147,7 @@ test-js:
 	cd "$(REPOSITORY_ROOT)/$(JAVASCRIPT_DIR)" && $(NODE) --test "$(JAVASCRIPT_TEST)"
 
 benchmark-js:
-	cd "$(REPOSITORY_ROOT)/$(JAVASCRIPT_DIR)" && $(NODE) "$(JAVASCRIPT_BENCH)" $(JAVASCRIPT_BENCH_ARGS)
+	cd "$(REPOSITORY_ROOT)/$(JAVASCRIPT_DIR)" && $(JAVASCRIPT_EXTRA_ENV) $(NODE) "$(JAVASCRIPT_BENCH)" $(JAVASCRIPT_BENCH_ARGS)
 
 # The server the browser looks at, built again each time: its rule has no
 # sources to tell it the embedded templates changed, and go build does

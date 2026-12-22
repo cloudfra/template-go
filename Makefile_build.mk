@@ -12,11 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# What `make test` runs. Set before the includes below because
-# Makefile_javascript.mk appends test-js to it when the project sets
-# JAVASCRIPT_DIR, and the test rule further down is read from this list.
-TEST_TARGETS = test-go test-tf
-
 include Makefile_core.mk
 include Makefile_proto.mk
 include Makefile_toolchain.mk
@@ -24,6 +19,9 @@ include Makefile_testassets.mk
 include Makefile_javascript.mk
 
 DOCKER_PUSH = --push
+
+# What `make test` runs; Makefile_javascript.mk adds test-js when it is set up.
+TEST_TARGETS = test-go test-tf
 
 GO_WITH_PROXY = go
 GO = GOPROXY=off go
