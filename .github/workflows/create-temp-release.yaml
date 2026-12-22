@@ -19,6 +19,9 @@
 # entry and no container images.
 name: Create Temporary Release
 
+permissions:
+  contents: read
+
 on:
   workflow_dispatch:
   issue_comment:
