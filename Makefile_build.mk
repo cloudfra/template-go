@@ -16,6 +16,7 @@ include Makefile_core.mk
 include Makefile_proto.mk
 include Makefile_toolchain.mk
 include Makefile_testassets.mk
+include Makefile_projecttools.mk
 
 DOCKER_PUSH = --push
 
@@ -122,7 +123,7 @@ DOCKER_EXTRA_FLAGS = --builder $(BUILDX_BUILDER) --provenance=false --sbom=false
 DOCKER_LABEL_ARGS = --build-arg BUILD_DATE=$(BUILD_DATE) --build-arg VCS_REF=$(SHORT_SHA) --build-arg BUILD_VERSION=$(VERSION)
 
 TOOLCHAIN = $(COMMON_TOOLCHAIN) $(PROTOC_TOOLCHAIN)
-tools: $(TOOLCHAIN)
+tools: $(TOOLCHAIN) $(PROJECT_TOOLS)
 
 all: no-sudo $(ALL_BINARIES)
 assets: $(ASSETS)
@@ -261,18 +262,18 @@ lint-markdown: $(RUMDL)
 lint-vuln: $(GOVULNCHECK)
 	$(IGNORE_LINT_CHECK)"$(GOVULNCHECK)" ./...
 
-bench: $(TEST_ASSETS)
+bench: $(TEST_ASSETS) $(PROJECT_TOOLS)
 	$(GO) test -bench=. -benchmem -tags testing ${SOURCE_DIRS}
 
-benchmark.html: $(TEST_ASSETS) $(VIZB)
+benchmark.html: $(TEST_ASSETS) $(PROJECT_TOOLS) $(VIZB)
 	$(GO) test -json -bench=. -benchmem -tags testing ${SOURCE_DIRS} | "$(VIZB)" -o benchmark.html
 
 test: test-go test-tf
 
-test-go: $(TEST_ASSETS)
+test-go: $(TEST_ASSETS) $(PROJECT_TOOLS)
 	$(GO) test -shuffle=on -tags testing ${SOURCE_DIRS}
 
-test-deflake: $(TEST_ASSETS)
+test-deflake: $(TEST_ASSETS) $(PROJECT_TOOLS)
 	CGO_ENABLED=1 $(GO) test -shuffle=on -tags testing $(GO_RACE) ${SOURCE_DIRS} -cover -count $(GO_TEST_COUNT) -test.short
 
 ifneq ($(wildcard install/terraform),)
@@ -290,7 +291,7 @@ endif
 # coverage is off, so each per-package profile only ever held its own package,
 # which is exactly what a batched run writes. Going serial paid for a separate
 # race-instrumented build, link and test-binary startup for every package.
-coverage.txt: $(ASSETS) testassets
+coverage.txt: $(ASSETS) testassets $(PROJECT_TOOLS)
 	$(GO) test -tags testing $(GO_RACE) ${SOURCE_DIRS} -cover -covermode=atomic -count=1 -coverprofile=$@
 
 # Only the modules go.mod already pins: a build - CI above all - has to get the
