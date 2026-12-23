@@ -165,6 +165,29 @@ files:
 make CODESIGN_CERT=/path/to/cert.pem CODESIGN_KEY=/path/to/key.pem release-binaries
 ```
 
+## Verifying a release
+
+Every release has a `SHA256SUMS` file for its binaries:
+
+```bash
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+`create-release.yaml` can also copy `release.tar.gz` and `SHA256SUMS` to a
+Google Cloud Storage bucket, under `releases/<repository name>/v<version>/`.
+It never replaces a file there, so a `SHA256SUMS` that was changed on GitHub
+later no longer matches the copy. Set these GitHub repository variables to turn
+it on; without `RELEASE_BUCKET` it is skipped:
+
+- `RELEASE_BUCKET`: the name of the bucket.
+- `RELEASE_WORKLOAD_IDENTITY_PROVIDER`: the full name of the workload identity
+  provider, `projects/<number>/locations/global/workloadIdentityPools/...`. It
+  should accept only `v*` tags of the repository.
+- `RELEASE_SERVICE_ACCOUNT`: the email address of the service account. Give it
+  `roles/storage.objectCreator` on the bucket, which cannot replace or delete
+  files. To run the job again it also has to read them, unless the bucket is
+  public.
+
 ## Temporary release builds
 
 `.github/workflows/create-temp-release.yaml` ("Create Temporary Release")
