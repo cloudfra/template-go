@@ -111,6 +111,38 @@ make test
 make bench
 ```
 
+## Project tools
+
+A program that a project's tests or build run, and that the template does not
+ship, goes in `PROJECT_TOOLS` in the project's own `Makefile`. `make tools`
+installs it into the toolchain cache, `make test` and the benchmarks wait for
+it, and it is on `PATH`, so `exec.Command("jq")` works in a test:
+
+```make
+JQ_VERSION = 1.8.1
+JQ = $(call tool_path,jq,$(JQ_VERSION))
+JQ_PLATFORM = $(subst darwin,macos,$(HOST_OS))-$(if $(filter arm%,$(HOST_ARCH)),arm64,amd64)
+JQ_PACKAGE = https://github.com/jqlang/jq/releases/download/jq-$(JQ_VERSION)/jq-$(JQ_PLATFORM)$(EXE)
+PROJECT_TOOLS = $(JQ)
+
+include Makefile_build.mk
+
+$(JQ):
+	$(call DOWNLOAD_TOOL,$(JQ_PACKAGE))
+```
+
+`HOST_OS`, `HOST_ARCH` and `EXE` describe the machine doing the build, so one
+rule covers Linux, macOS and Windows. The three install macros are the ones the
+template uses for its own tools:
+
+- `DOWNLOAD_TOOL` for a release that is a single program;
+- `INSTALL_FROM_ARCHIVE` for a `.zip` or `.tar.*`, whatever directory in it
+  holds the program;
+- `GO_INSTALL_TOOL` for a Go package.
+
+`update-project.sh` only updates versions in the `Makefile_*.mk` files, so keep
+these up to date yourself.
+
 ## Simulating CI locally
 
 [`gh act`](https://github.com/nektos/gh-act) (a `gh` CLI extension wrapping
