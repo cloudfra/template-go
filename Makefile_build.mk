@@ -16,8 +16,12 @@ include Makefile_core.mk
 include Makefile_proto.mk
 include Makefile_toolchain.mk
 include Makefile_testassets.mk
+include Makefile_javascript.mk
 
 DOCKER_PUSH = --push
+
+# What `make test` runs; Makefile_javascript.mk adds test-js when it is set up.
+TEST_TARGETS = test-go test-tf
 
 GO_WITH_PROXY = go
 GO = GOPROXY=off go
@@ -267,7 +271,7 @@ bench: $(TEST_ASSETS)
 benchmark.html: $(TEST_ASSETS) $(VIZB)
 	$(GO) test -json -bench=. -benchmem -tags testing ${SOURCE_DIRS} | "$(VIZB)" -o benchmark.html
 
-test: test-go test-tf
+test: $(TEST_TARGETS)
 
 test-go: $(TEST_ASSETS)
 	$(GO) test -shuffle=on -tags testing ${SOURCE_DIRS}
