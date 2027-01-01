@@ -87,6 +87,7 @@ package; the build system picks it up automatically.
 | Target                             | Description                                                                                                    |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `make` / `make all`                | Build binaries for every supported platform                                                                    |
+| `make all DISCARD_BINARIES=1`      | Check that every platform links, without keeping the binaries                                                  |
 | `make run`                         | Build and run the exampleapp binary                                                                            |
 | `make test`                        | Run the unit test suite                                                                                        |
 | `make bench`                       | Run benchmarks                                                                                                 |
