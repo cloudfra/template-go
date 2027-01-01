@@ -176,11 +176,11 @@ $(foreach app,$(ALL_APPS),build/bin/android/386/$(app) build/bin/android/amd64/$
 # plain executable links internally.
 build/bin/ios/amd64/%: GO_BUILD_FLAGS = -buildmode=exe
 
-# DISCARD_BINARIES=1 links every binary but keeps none of them, for a build that
+# CHECK_ALL=1 links every binary but keeps none of them, for a build that
 # only checks that they link. Targets that read build/bin need it unset.
 build/bin/%: $(ASSETS)
-	GOOS=$(word 3, $(subst /, ,$(dir $@))) GOARCH=$(word 4, $(subst /, ,$(dir $@))) GOARM=$(subst v,,$(word 5, $(subst /, ,$(dir $@)))) $(GO_BUILD_ENV) $(GO) build $(GO_BUILD_FLAGS) -ldflags="-X '$(GO_PACKAGE)/internal.version=$(VERSION)' -X '$(GO_PACKAGE)/internal.buildstamp=$(BUILD_DATE)'" -o "$(if $(filter 1,$(DISCARD_BINARIES)),$(NULL_DEVICE),$(REPOSITORY_ROOT)/$@)" cmd/$(basename $(notdir $@))/$(basename $(notdir $@)).go
-	$(if $(filter 1,$(DISCARD_BINARIES)),,touch "$(REPOSITORY_ROOT)/$@")
+	GOOS=$(word 3, $(subst /, ,$(dir $@))) GOARCH=$(word 4, $(subst /, ,$(dir $@))) GOARM=$(subst v,,$(word 5, $(subst /, ,$(dir $@)))) $(GO_BUILD_ENV) $(GO) build $(GO_BUILD_FLAGS) -ldflags="-X '$(GO_PACKAGE)/internal.version=$(VERSION)' -X '$(GO_PACKAGE)/internal.buildstamp=$(BUILD_DATE)'" -o "$(if $(filter 1,$(CHECK_ALL)),$(NULL_DEVICE),$(REPOSITORY_ROOT)/$@)" cmd/$(basename $(notdir $@))/$(basename $(notdir $@)).go
+	$(if $(filter 1,$(CHECK_ALL)),,touch "$(REPOSITORY_ROOT)/$@")
 
 # Go's downloadable toolchains omit misc/wasm/wasm_exec.html, so the template ships it.
 build/bin/js/wasm/%.html: build/bin/js/wasm/% build/bin/js/wasm/wasm_exec.js
