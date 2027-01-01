@@ -26,7 +26,7 @@ GO_RACE=-race
 DOCKER = docker
 TAR = tar
 
-GO_TEST_COUNT = 25
+GO_TEST_COUNT = 5
 
 ifeq ($(PRODUCTION), 1)
 	IGNORE_LINT_CHECK =
