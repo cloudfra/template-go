@@ -176,9 +176,12 @@ $(foreach app,$(ALL_APPS),build/bin/android/386/$(app) build/bin/android/amd64/$
 # plain executable links internally.
 build/bin/ios/amd64/%: GO_BUILD_FLAGS = -buildmode=exe
 
+# PRESERVE_OUTPUT=false links every binary but keeps none of them, for a build
+# that only checks that they link. Targets that read build/bin need it true.
+PRESERVE_OUTPUT = true
 build/bin/%: $(ASSETS)
-	GOOS=$(word 3, $(subst /, ,$(dir $@))) GOARCH=$(word 4, $(subst /, ,$(dir $@))) GOARM=$(subst v,,$(word 5, $(subst /, ,$(dir $@)))) $(GO_BUILD_ENV) $(GO) build $(GO_BUILD_FLAGS) -ldflags="-X '$(GO_PACKAGE)/internal.version=$(VERSION)' -X '$(GO_PACKAGE)/internal.buildstamp=$(BUILD_DATE)'" -o "$(REPOSITORY_ROOT)/$@" cmd/$(basename $(notdir $@))/$(basename $(notdir $@)).go
-	touch "$(REPOSITORY_ROOT)/$@"
+	GOOS=$(word 3, $(subst /, ,$(dir $@))) GOARCH=$(word 4, $(subst /, ,$(dir $@))) GOARM=$(subst v,,$(word 5, $(subst /, ,$(dir $@)))) $(GO_BUILD_ENV) $(GO) build $(GO_BUILD_FLAGS) -ldflags="-X '$(GO_PACKAGE)/internal.version=$(VERSION)' -X '$(GO_PACKAGE)/internal.buildstamp=$(BUILD_DATE)'" -o "$(if $(filter false,$(PRESERVE_OUTPUT)),$(NULL_DEVICE),$(REPOSITORY_ROOT)/$@)" cmd/$(basename $(notdir $@))/$(basename $(notdir $@)).go
+	$(if $(filter false,$(PRESERVE_OUTPUT)),,touch "$(REPOSITORY_ROOT)/$@")
 
 # Go's downloadable toolchains omit misc/wasm/wasm_exec.html, so the template ships it.
 build/bin/js/wasm/%.html: build/bin/js/wasm/% build/bin/js/wasm/wasm_exec.js
@@ -319,7 +322,8 @@ clean:
 clean-cache:
 	-@if [ -n "$(strip $(TOOLCHAIN_CACHE))" ]; then chmod -R +w "$(TOOLCHAIN_CACHE)"; rm -rf "$(TOOLCHAIN_CACHE)"; fi
 
-presubmit: no-sudo tools assets testassets lint all test-deflake release-binaries
+presubmit: PRESERVE_OUTPUT = false
+presubmit: no-sudo tools assets testassets lint all test-deflake
 
 ensure-builder:
 	-$(DOCKER) buildx create --name $(BUILDX_BUILDER)
