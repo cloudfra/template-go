@@ -261,6 +261,21 @@ lint-markdown: $(RUMDL)
 lint-vuln: $(GOVULNCHECK)
 	$(IGNORE_LINT_CHECK)"$(GOVULNCHECK)" ./...
 
+# Go links each test program in a temporary directory and then deletes it. Keep
+# that in memory, unless there is so little that it could fill up. Not for
+# `all`: with an empty Go cache, many platforms took more than 10 GB.
+ifeq ($(HOST_OS)$(GOTMPDIR),linux)
+GO_TEMP_MIN_KB = 4194304
+# Short, because tests put Unix sockets below it.
+GO_TEMP := /dev/shm/go-$(shell id -u)-$(firstword $(shell echo "$(REPOSITORY_ROOT)" | cksum))
+MAKE_GO_TEMP = $(shell \
+	awk '$$2 == "/dev/shm" && $$3 == "tmpfs" && $$4 !~ /noexec/' /proc/mounts | grep -q . && \
+	[ "$$(df -Pk /dev/shm | awk 'NR == 2 { print $$4 }')" -ge $(GO_TEMP_MIN_KB) ] && \
+	[ "$$(awk '/^MemAvailable:/ { print $$2 }' /proc/meminfo)" -ge $(GO_TEMP_MIN_KB) ] && \
+	mkdir -p -m 700 "$(GO_TEMP)" && [ -O "$(GO_TEMP)" ] && echo "$(GO_TEMP)")
+bench benchmark.html test-go test-deflake coverage.txt: export GOTMPDIR = $(MAKE_GO_TEMP)
+endif
+
 bench: $(TEST_ASSETS)
 	$(GO) test -bench=. -benchmem -tags testing ${SOURCE_DIRS}
 
@@ -290,8 +305,13 @@ endif
 # coverage is off, so each per-package profile only ever held its own package,
 # which is exactly what a batched run writes. Going serial paid for a separate
 # race-instrumented build, link and test-binary startup for every package.
+ifeq ($(HOST_OS)$(CI),windowstrue)
+coverage.txt:
+	@echo "Skipping coverage: CI only reads the one from Linux."
+else
 coverage.txt: $(ASSETS) testassets
 	$(GO) test -tags testing $(GO_RACE) ${SOURCE_DIRS} -cover -covermode=atomic -count=1 -coverprofile=$@
+endif
 
 # Only the modules go.mod already pins: a build - CI above all - has to get the
 # dependency set the code was written against, never a newer one.
@@ -312,6 +332,8 @@ clean:
 	@if [ -n output/ ]; then rm -rf output/; fi
 	@if [ -n "$(strip $(ASSETS))" ]; then rm -rf $(ASSETS); fi
 	@if [ -n "$(strip $(TEST_ASSETS))" ]; then rm -rf $(TEST_ASSETS); fi
+	@# A canceled test run leaves its files in memory.
+	@if [ -n "$(GO_TEMP)" ]; then rm -rf "$(GO_TEMP)"; fi
 
 # Empties the toolchain cache, which `clean` leaves alone when TOOLCHAIN_CACHE
 # points outside build/. The next `make tools` installs every pinned release
