@@ -113,7 +113,7 @@ jobs:
           fail_ci_if_error: ${{ secrets.CODECOV_TOKEN != '' }}
           verbose: true
       - name: Build Binaries
-        run: make all -j"$(nproc)"
+        run: make all PRESERVE_OUTPUT=false -j"$(nproc)"
 
   build-windows:
     name: "Build Windows"
