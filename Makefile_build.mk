@@ -332,7 +332,7 @@ clean:
 	@if [ -n output/ ]; then rm -rf output/; fi
 	@if [ -n "$(strip $(ASSETS))" ]; then rm -rf $(ASSETS); fi
 	@if [ -n "$(strip $(TEST_ASSETS))" ]; then rm -rf $(TEST_ASSETS); fi
-	@# A cancelled test run leaves its files in memory.
+	@# A canceled test run leaves its files in memory.
 	@if [ -n "$(GO_TEMP)" ]; then rm -rf "$(GO_TEMP)"; fi
 
 # Empties the toolchain cache, which `clean` leaves alone when TOOLCHAIN_CACHE
