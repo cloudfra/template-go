@@ -270,7 +270,13 @@ bench: $(TEST_ASSETS)
 benchmark.html: $(TEST_ASSETS) $(VIZB)
 	$(GO) test -json -bench=. -benchmem -tags testing ${SOURCE_DIRS} | "$(VIZB)" -o benchmark.html
 
-test: test-go test-tf
+# test runs every target in TEST_TARGETS. A fragment a Makefile includes
+# before Makefile_build.mk (Makefile_js.mk, Makefile_web.mk, a project's own)
+# adds to EXTRA_TEST_TARGETS so its suite runs with `make test` and in CI;
+# the list is read when the rule below is, so the include must come first.
+TEST_TARGETS = test-go test-tf $(EXTRA_TEST_TARGETS)
+
+test: $(TEST_TARGETS)
 
 test-go: $(TEST_ASSETS)
 	$(GO) test -shuffle=on -tags testing ${SOURCE_DIRS}

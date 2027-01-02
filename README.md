@@ -101,6 +101,7 @@ package; the build system picks it up automatically.
 | `make release-binaries`            | Build release artifacts for every platform, code-signing where supported (Windows, `linux/386`, `linux/amd64`) |
 | `make windows-binaries`            | Build Windows binaries only                                                                                    |
 | `make presubmit`                   | Run the full suite of checks used in CI (tools, lint, build, test-deflake)                                     |
+| `make web`, `make test-js`         | Front-end build and JavaScript tests — opt-in, see [Front-end build fragments](#front-end-build-fragments)     |
 | `make clean`                       | Remove build outputs                                                                                           |
 | `make deps`                        | Download the Go module dependencies pinned in `go.mod`                                                         |
 | `make upgrade-deps`                | Upgrade Go module dependencies to their latest releases                                                        |
@@ -122,6 +123,27 @@ skill under `.opencode/`, a dotfile, a script under `scripts/`. The template
 takes a file back only by retiring it by name in the script's `RETIRED` list.
 `AGENTS.md`, `.gitignore`, `.codespellignore` and the boilerplate docs are
 customization points, so they are added when missing and never overwritten.
+
+## Front-end build fragments
+
+A project that ships a web front end or JavaScript includes the optional
+fragments instead of writing those rules itself:
+
+- `Makefile_web.mk` — the npm package of a web page: `make web` runs
+  `npm ci` and `npm run build` in `WEB_DIR`, and `make test` also runs
+  `npm test` there. A project whose binary embeds the built page (with
+  `go:embed`) names the files the build produces in its own Makefile and
+  joins them to `ASSETS`.
+- `Makefile_js.mk` — JavaScript tests and benchmarks on Node and in
+  headless browsers (`make test-js`, `make test-browser`, `make browse`),
+  with Playwright and its browsers installed into the toolchain cache like
+  the Go tools. It reads `JAVASCRIPT_DIR` (where the tests live) and
+  `JAVASCRIPT_SERVER` (the binary the browser tests run against).
+
+Include either before `Makefile_build.mk`, so its `test-js`/`test-web`
+lands in `make test`, and both stay current through
+`scripts/template-go/sync-template.sh` like every other `Makefile_*.mk`
+the template ships.
 
 ## Testing
 

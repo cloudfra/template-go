@@ -91,3 +91,7 @@ output/
 web.cert
 web.key
 gha-creds-*.json
+
+# npm packages (Makefile_js.mk, Makefile_web.mk, and the web pages built
+# with them)
+node_modules/

@@ -43,3 +43,6 @@ linters:
     paths:
       - "build/"
       - "third_party/"
+      # What Makefile_testassets.mk unpacks (its TEST_BASE_ARCHIVES, and
+      # sources under a testassets/ directory) is fixtures, not source.
+      - "testassets/"
