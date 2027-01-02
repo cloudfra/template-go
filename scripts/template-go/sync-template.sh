@@ -57,7 +57,10 @@
 # target does not already have one and is never overwritten, because the whole
 # point of those is to be customized - init-project.sh rewrites CONTRIBUTING
 # and SECURITY for the new project, so overwriting them would undo that. A
-# project can edit them freely and re-running the sync keeps its version.
+# project can edit them freely and re-running the sync keeps its version. The
+# one file under scripts/ the sync does remove is an unchanged leftover copy of
+# a script that has since moved into scripts/template-go/ - a project that
+# edited its copy, or that wrote its own script of the same name, keeps it.
 #
 # This is a HARD replace of everything the template ships: local edits to a
 # shipped file are discarded and a project-specific version of it (e.g. a
@@ -357,13 +360,21 @@ done < <(list_seed_files "$SOURCE")
 # Projects synced before the standard scripts moved into STANDARD_DIR still
 # have stale copies directly under SEED_DIR. The workflows only call the
 # STANDARD_DIR copies now, so the old ones are removed rather than left to
-# drift.
+# drift - but only while they are still the file that moved. Sharing a name
+# with a standard script is not evidence of a stale copy: node-service's
+# scripts/publish-release.sh copies its VM image to its own bucket, its
+# workflows call that path, and it never was the template's script of that
+# name. Only an unchanged copy is stale, so that is what is compared.
 if (( S_HAS_STANDARD )); then
   while IFS= read -r f; do
     [[ -n "$f" ]] || continue
     legacy="$SEED_DIR/$(basename "$f")"
     if [[ -f "$TARGET/$legacy" && ! -f "$SOURCE/$legacy" ]]; then
-      LEGACY+=("$legacy")
+      if cmp -s "$TARGET/$legacy" "$SOURCE/$f"; then
+        LEGACY+=("$legacy")
+      else
+        KEEP+=("$legacy")
+      fi
     fi
   done < <(cd "$SOURCE" && find "$STANDARD_DIR" -maxdepth 1 -type f | LC_ALL=C sort)
 fi
