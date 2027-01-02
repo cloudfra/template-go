@@ -21,3 +21,4 @@ self-hosted-runner:
     - large
     - root
     - desktop-experience
+    - kubernetes

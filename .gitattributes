@@ -13,3 +13,7 @@
 # limitations under the License.
 
 *.zip diff=zip
+
+# The shell scripts run on Linux even when the checkout happens on Windows,
+# where git would otherwise hand them to the shell with CRLF line endings.
+*.sh text eol=lf
