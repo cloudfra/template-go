@@ -105,6 +105,24 @@ package; the build system picks it up automatically.
 | `make deps`                        | Download the Go module dependencies pinned in `go.mod`                                                         |
 | `make upgrade-deps`                | Upgrade Go module dependencies to their latest releases                                                        |
 
+## Keeping up with the template
+
+`scripts/template-go/sync-template.sh` re-copies the files the template manages
+into a project made from it, from a branch and pull request you open:
+
+```bash
+scripts/template-go/sync-template.sh --ref main   # add --dry-run to look first
+```
+
+Everything the template ships is replaced with the upstream version, and
+everything it does not ship belongs to the project and survives: its own
+`Makefile_*.mk` fragment (a `Makefile_release.mk`, say), a workflow of its own
+under `.github/workflows/` (all `deploy-*.yaml` are preserved regardless), a
+skill under `.opencode/`, a dotfile, a script under `scripts/`. The template
+takes a file back only by retiring it by name in the script's `RETIRED` list.
+`AGENTS.md`, `.gitignore`, `.codespellignore` and the boilerplate docs are
+customization points, so they are added when missing and never overwritten.
+
 ## Testing
 
 ```bash
